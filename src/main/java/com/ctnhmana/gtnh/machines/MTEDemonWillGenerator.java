@@ -32,7 +32,6 @@ import WayofTime.alchemicalWizardry.api.items.interfaces.IBloodOrb;
 import WayofTime.alchemicalWizardry.api.soulNetwork.SoulNetworkHandler;
 import WayofTime.alchemicalWizardry.common.block.BloodRune;
 import cpw.mods.fml.common.registry.GameRegistry;
-import gregtech.api.GregTechAPI;
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.ITexture;
@@ -61,8 +60,9 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
 
     // ======================== 33x54x33 结构偏移 ========================
     private static final String STRUCTURE_PIECE_MAIN = "main";
-    // 44 = Radiation Proof Machine Casing（防辐射机械方块，sBlockCasings3:12，GT5与GTM双版本深炭黑色）
-    private static final int CASING_INDEX = 44;
+    // 120 = 绑定到 etfuturum:blackstone:1（磨制黑石）的自定义外壳贴图索引
+    private static final int CASING_INDEX = 120;
+    private static final int POLISHED_BLACKSTONE_META = 1;
     private static final int OFFSET_X = 16;
     private static final int OFFSET_Y = 51;
     private static final int OFFSET_Z = 15;
@@ -82,6 +82,8 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
     };
 
     public static Block REINFORCED_BLOOD_RUNE_BLOCK = null;
+    private static Block cachedPolishedBlackstone = null;
+    private static boolean casingTextureRegistered = false;
 
     // 符文总等级（普通血之符文 +1，强化血之符文 +2）
     private int speedRune = 0;
@@ -105,6 +107,22 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
     private static Block resolveBlock(String modId, String blockName, Block fallback) {
         Block b = GameRegistry.findBlock(modId, blockName);
         return b != null ? b : fallback;
+    }
+
+    private static Block getPolishedBlackstoneBlock() {
+        if (cachedPolishedBlackstone == null) {
+            cachedPolishedBlackstone = resolveBlock("etfuturum", "blackstone", Blocks.obsidian);
+        }
+        return cachedPolishedBlackstone;
+    }
+
+    private static void ensureBlackstoneCasingTexture() {
+        if (!casingTextureRegistered) {
+            Block block = getPolishedBlackstoneBlock();
+            int meta = block == Blocks.obsidian ? 0 : POLISHED_BLACKSTONE_META;
+            Textures.BlockIcons.setCasingTextureForId(CASING_INDEX, TextureFactory.of(block, meta));
+            casingTextureRegistered = true;
+        }
     }
 
     /**
@@ -170,6 +188,7 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
             if (!className.contains("Dynamo")) {
                 return false;
             }
+            ensureBlackstoneCasingTexture();
             MTEHatch hatch = (MTEHatch) mte;
             hatch.updateTexture(CASING_INDEX);
             t.addExtraDynamoHatch(hatch);
@@ -189,7 +208,9 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
         @Override
         public BlocksToPlace getBlocksToPlace(MTEDemonWillGenerator t, World world, int x, int y, int z,
             ItemStack trigger, AutoPlaceEnvironment env) {
-            return BlocksToPlace.create(new ItemStack(GregTechAPI.sBlockCasings3, 1, 12));
+            Block block = getPolishedBlackstoneBlock();
+            int meta = block == Blocks.obsidian ? 0 : POLISHED_BLACKSTONE_META;
+            return BlocksToPlace.create(new ItemStack(block, 1, meta));
         }
     };
 
@@ -252,7 +273,11 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
 
     @Override
     public IStructureDefinition<MTEDemonWillGenerator> getStructureDefinition() {
+        ensureBlackstoneCasingTexture();
         if (STRUCTURE_DEFINITION == null) {
+            Block polishedBlackstone = getPolishedBlackstoneBlock();
+            int blackstoneMeta = polishedBlackstone == Blocks.obsidian ? 0 : POLISHED_BLACKSTONE_META;
+
             Block bmLargeBloodBrick = resolveBlock("AWWayofTime", "largeBloodStoneBrick", Blocks.nether_brick);
             Block bmBloodBrick = resolveBlock("AWWayofTime", "bloodStoneBrick", Blocks.redstone_block);
             Block bmRitualStone = resolveBlock("AWWayofTime", "ritualStone", Blocks.obsidian);
@@ -282,7 +307,7 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
                         .atLeast(InputHatch, Dynamo, Maintenance)
                         .casingIndex(CASING_INDEX)
                         .hint(1)
-                        .buildAndChain(ofBlock(GregTechAPI.sBlockCasings3, 12), ANY_DYNAMO_ELEMENT))
+                        .buildAndChain(ofBlock(polishedBlackstone, blackstoneMeta), ANY_DYNAMO_ELEMENT))
                 .addElement('P', ofBlockAnyMeta(Blocks.nether_brick_stairs))
                 .addElement('Q', ofBlock(Blocks.stained_glass_pane, 14))
                 .addElement('R', ofBlock(Blocks.stained_glass_pane, 11))
@@ -563,7 +588,7 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
             .addInfo("§7  1空白 2速度 3牺牲 4自祭 5增容 6超容 7宝珠 8效率 9位移 10加速")
             .beginStructureBlock(33, 54, 33, true)
             .addController("正面底座中心（第 3 层）")
-            .addDynamoHatch("任意 O 位置（防辐射机械方块，支持 1A~1024A+ / 激光 / 无线）")
+            .addDynamoHatch("任意 O 位置（磨制黑石，支持 1A~1024A+ / 激光 / 无线）")
             .addInputHatch("任意 O 位置（输入液态生命源质）")
             .addMaintenanceHatch("任意 O 位置")
             .toolTipFinisher("CTNH-Mana Port");
@@ -573,6 +598,7 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
     @Override
     public ITexture[] getTexture(IGregTechTileEntity baseMetaTileEntity, ForgeDirection side,
         ForgeDirection facing, int colorIndex, boolean active, boolean redstoneLevel) {
+        ensureBlackstoneCasingTexture();
         if (side == facing) {
             return new ITexture[] {
                 Textures.BlockIcons.getCasingTextureForId(CASING_INDEX),
