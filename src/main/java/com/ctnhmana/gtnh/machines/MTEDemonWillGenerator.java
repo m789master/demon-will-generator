@@ -61,8 +61,8 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
 
     // ======================== 33x54x33 结构偏移 ========================
     private static final String STRUCTURE_PIECE_MAIN = "main";
-    // 48 = Robust Tungstensteel Machine Casing（暗紫黑金属外壳，契合血魔法黑曜风）
-    private static final int CASING_INDEX = 48;
+    // 44 = Radiation Proof Machine Casing（防辐射机械方块，sBlockCasings3:12，GT5与GTM双版本深炭黑色）
+    private static final int CASING_INDEX = 44;
     private static final int OFFSET_X = 16;
     private static final int OFFSET_Y = 51;
     private static final int OFFSET_Z = 15;
@@ -107,12 +107,6 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
         return b != null ? b : fallback;
     }
 
-    @SafeVarargs
-    private static IStructureElement<MTEDemonWillGenerator> chain(
-        IStructureElement<MTEDemonWillGenerator>... elements) {
-        return ofChain(elements);
-    }
-
     /**
      * 将 GTCEu 1.20.1 的 33x54 aisle 数组无损转换为 StructureLib 坐标系。
      */
@@ -138,7 +132,6 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
         if (num <= 0) {
             num = 1;
         }
-        // >= 21 默认使用强化超容符文
         if (num > 20) {
             if (REINFORCED_BLOOD_RUNE_BLOCK != null) {
                 return new ItemStack(REINFORCED_BLOOD_RUNE_BLOCK, 1, 7);
@@ -196,7 +189,7 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
         @Override
         public BlocksToPlace getBlocksToPlace(MTEDemonWillGenerator t, World world, int x, int y, int z,
             ItemStack trigger, AutoPlaceEnvironment env) {
-            return BlocksToPlace.create(new ItemStack(GregTechAPI.sBlockCasings4, 1, 0));
+            return BlocksToPlace.create(new ItemStack(GregTechAPI.sBlockCasings3, 1, 12));
         }
     };
 
@@ -238,7 +231,6 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
         @Override
         public PlaceResult survivalPlaceBlock(MTEDemonWillGenerator t, World world, int x, int y, int z,
             ItemStack trigger, AutoPlaceEnvironment env) {
-            // 已有任意合法符文时跳过，避免重复替换
             if (t.getRuneTierWeight(world.getBlock(x, y, z)) > 0) {
                 return PlaceResult.SKIP;
             }
@@ -267,42 +259,21 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
             Block botaniaBifrost = resolveBlock("Botania", "bifrostPerm", Blocks.stained_glass);
             Block aeVibrantGlass = resolveBlock("appliedenergistics2", "tile.BlockQuartzLamp", Blocks.glowstone);
 
-            // 暗红黑曜美化配色：chain 中第 1 项用于投影预览与自动建造，第 2 项向下兼容旧存档方块
             STRUCTURE_DEFINITION = StructureDefinition.<MTEDemonWillGenerator>builder()
                 .addShape(
                     STRUCTURE_PIECE_MAIN,
                     convertGtceuAislesToStructureLib(DemonWillStructureData.RAW_GTCEU_AISLES))
                 .addElement('B', ofBlockAnyMeta(Blocks.nether_brick_stairs))
-                .addElement(
-                    'C',
-                    chain(ofBlock(Blocks.nether_brick_fence, 0), ofBlockAnyMeta(Blocks.cobblestone_wall)))
+                .addElement('C', ofBlock(Blocks.nether_brick_fence, 0))
                 .addElement('D', ofBlock(Blocks.nether_brick_fence, 0))
-                .addElement(
-                    'E',
-                    chain(
-                        ofBlock(bmRitualStone, 0),
-                        ofBlock(Blocks.obsidian, 0),
-                        ofBlock(Blocks.stained_hardened_clay, 15)))
+                .addElement('E', ofBlock(bmRitualStone, 0))
                 .addElement('F', ofBlock(Blocks.iron_bars, 0))
                 .addElement('G', ofBlock(Blocks.stained_glass, 14))
-                .addElement(
-                    'H',
-                    chain(ofBlock(Blocks.stone_slab, 6), ofBlockAnyMeta(Blocks.stone_slab)))
-                .addElement(
-                    'I',
-                    chain(ofBlock(aeVibrantGlass, 0), ofBlockAnyMeta(Blocks.redstone_lamp), ofBlock(Blocks.glowstone, 0)))
-                .addElement(
-                    'J',
-                    chain(ofBlock(Blocks.stone_slab, 6), ofBlockAnyMeta(Blocks.stone_slab)))
-                .addElement(
-                    'K',
-                    chain(
-                        ofBlock(bmBloodBrick, 0),
-                        ofBlock(Blocks.redstone_block, 0),
-                        ofBlock(Blocks.stained_hardened_clay, 14)))
-                .addElement(
-                    'L',
-                    chain(ofBlockAnyMeta(Blocks.nether_brick_stairs), ofBlockAnyMeta(Blocks.stone_brick_stairs)))
+                .addElement('H', ofBlock(Blocks.stone_slab, 6))
+                .addElement('I', ofBlock(aeVibrantGlass, 0))
+                .addElement('J', ofBlock(Blocks.stone_slab, 6))
+                .addElement('K', ofBlock(bmBloodBrick, 0))
+                .addElement('L', ofBlockAnyMeta(Blocks.nether_brick_stairs))
                 .addElement('M', ofBlock(bmLargeBloodBrick, 0))
                 .addElement('N', withChannel(RUNE_CHANNEL, RUNE_ELEMENT))
                 .addElement(
@@ -311,22 +282,15 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
                         .atLeast(InputHatch, Dynamo, Maintenance)
                         .casingIndex(CASING_INDEX)
                         .hint(1)
-                        .buildAndChain(
-                            ofBlock(GregTechAPI.sBlockCasings4, 0),
-                            ofBlock(GregTechAPI.sBlockCasings2, 0),
-                            ANY_DYNAMO_ELEMENT))
+                        .buildAndChain(ofBlock(GregTechAPI.sBlockCasings3, 12), ANY_DYNAMO_ELEMENT))
                 .addElement('P', ofBlockAnyMeta(Blocks.nether_brick_stairs))
                 .addElement('Q', ofBlock(Blocks.stained_glass_pane, 14))
                 .addElement('R', ofBlock(Blocks.stained_glass_pane, 11))
                 .addElement('S', ofBlock(botaniaBifrost, 0))
                 .addElement('T', ofBlock(Blocks.stained_glass_pane, 1))
-                .addElement(
-                    'U',
-                    chain(ofBlock(Blocks.obsidian, 0), ofBlock(Blocks.stained_hardened_clay, 7)))
+                .addElement('U', ofBlock(Blocks.obsidian, 0))
                 .addElement('V', ofBlock(aeVibrantGlass, 0))
-                .addElement(
-                    'W',
-                    chain(ofBlock(bmRitualStone, 0), ofBlock(Blocks.obsidian, 0), ofBlock(Blocks.stained_hardened_clay, 10)))
+                .addElement('W', ofBlock(bmRitualStone, 0))
                 .addElement('X', ofBlock(Blocks.stained_glass, 10))
                 .addElement('Y', ofBlock(Blocks.stained_glass, 7))
                 .addElement('Z', ofBlock(bmBloodBrick, 0))
@@ -488,12 +452,12 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
         return true;
     }
 
-private long pushEnergyToExtraDynamos(long euToPush) {
-        if (euToPush <= 0 || this.mExtraDynamoHatches.isEmpty()) {
+    private long pushEnergyToHatchList(List<? extends MTEHatch> hatches, long euToPush) {
+        if (euToPush <= 0 || hatches.isEmpty()) {
             return euToPush;
         }
         long remaining = euToPush;
-        for (MTEHatch hatch : this.mExtraDynamoHatches) {
+        for (MTEHatch hatch : hatches) {
             if (remaining <= 0) break;
             if (hatch == null) continue;
             IGregTechTileEntity base = hatch.getBaseMetaTileEntity();
@@ -537,7 +501,6 @@ private long pushEnergyToExtraDynamos(long euToPush) {
     }
 
     @Override
-   @Override
     public boolean onRunningTick(ItemStack aStack) {
         if (this.lEUt > 0) {
             long remaining = pushEnergyToHatchList(this.mExtraDynamoHatches, this.lEUt);
@@ -600,7 +563,7 @@ private long pushEnergyToExtraDynamos(long euToPush) {
             .addInfo("§7  1空白 2速度 3牺牲 4自祭 5增容 6超容 7宝珠 8效率 9位移 10加速")
             .beginStructureBlock(33, 54, 33, true)
             .addController("正面底座中心（第 3 层）")
-            .addDynamoHatch("任意 O 位置（坚固钨钢机械方块，支持 1A~1024A+ / 激光 / 无线）")
+            .addDynamoHatch("任意 O 位置（防辐射机械方块，支持 1A~1024A+ / 激光 / 无线）")
             .addInputHatch("任意 O 位置（输入液态生命源质）")
             .addMaintenanceHatch("任意 O 位置")
             .toolTipFinisher("CTNH-Mana Port");
