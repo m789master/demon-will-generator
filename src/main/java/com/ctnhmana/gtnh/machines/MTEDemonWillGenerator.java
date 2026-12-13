@@ -424,8 +424,8 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
             return new ITexture[] {
                 Textures.BlockIcons.getCasingTextureForId(CASING_INDEX),
                 TextureFactory.builder()
-                    .addIcon(active ? Textures.BlockIcons.OVERLAY_FRONT_COMBUSTION_ENGINE_ACTIVE
-                                    : Textures.BlockIcons.OVERLAY_FRONT_COMBUSTION_ENGINE)
+                 .addIcon(active ? Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR_ACTIVE
+                                 : Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR)
                     .extFacing()
                     .build()
             };
