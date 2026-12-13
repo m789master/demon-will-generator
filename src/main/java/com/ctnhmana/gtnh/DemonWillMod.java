@@ -72,7 +72,7 @@ public class DemonWillMod {
         demonWillGeneratorController = new MTEDemonWillGenerator(
             controllerMetaTileEntityId,
             "multimachine.demonwillgenerator",
-            "恶魔意志发电机".getStackForm(1L);
+            "恶魔意志发电机").getStackForm(1L);
 
         proxy.init(event);
     }
