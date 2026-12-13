@@ -1,0 +1,20 @@
+tile.reinforcedBloodRune.0.name=强化空白符文
+tile.reinforcedBloodRune.1.name=强化速度符文
+tile.reinforcedBloodRune.2.name=强化效率符文
+tile.reinforcedBloodRune.3.name=强化牺牲符文
+tile.reinforcedBloodRune.4.name=强化自我牺牲符文
+tile.reinforcedBloodRune.5.name=强化位移符文
+tile.reinforcedBloodRune.6.name=强化增容符文
+tile.reinforcedBloodRune.7.name=强化超容符文
+tile.reinforcedBloodRune.8.name=强化宝珠符文
+tile.reinforcedBloodRune.9.name=强化加速符文
+tile.reinforcedBloodRune.10.name=强化充能符文
+
+tooltip.reinforcedBloodRune.tier=§6强化血之符文（T2）§7：在恶魔意志发电机中每块计为 §e2 级§7 符文
+tooltip.reinforcedBloodRune.effect.0=§7占位符文，无额外数值加成
+tooltip.reinforcedBloodRune.effect.1=§b每级使单周期时长 +10%
+tooltip.reinforcedBloodRune.effect.3=§c每级使血强化发电系数 +0.2、耗血量 +20%
+tooltip.reinforcedBloodRune.effect.4=§c与牺牲符文等效：每级发电系数 +0.2、耗血量 +20%
+tooltip.reinforcedBloodRune.effect.6=§a每级使基础意志浓度差 +1
+tooltip.reinforcedBloodRune.effect.7=§d每级提供 1.2× 浓度差叠乘倍率（强化单块 = 1.44×）
+tooltip.reinforcedBloodRune.effect.8=§5每级将 0.1% 毛发电量转为灵魂网络 LP（上限 1%）

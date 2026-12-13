@@ -1,0 +1,12 @@
+[
+  {
+    "modid": "${modId}",
+    "name": "${modName}",
+    "description": "CTNH-Mana Demon Will Generator ported to GTNH 1.7.10 with Reinforced Blood Runes.",
+    "version": "${modVersion}",
+    "mcversion": "1.7.10",
+    "authorList": ["CTNH-Mana Port"],
+    "requiredMods": ["gregtech", "structurelib", "AWWayofTime"],
+    "dependencies": ["gregtech", "structurelib", "AWWayofTime", "Botania", "appliedenergistics2"]
+  }
+]

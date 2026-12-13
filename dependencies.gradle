@@ -1,0 +1,17 @@
+dependencies {
+    // GTNH 2.9.2 核心依赖
+    implementation("com.github.GTNewHorizons:GT5-Unofficial:5.09.54.277:dev") {
+        transitive = true
+    }
+    implementation("com.github.GTNewHorizons:BloodMagic:1.9.19:dev") {
+        transitive = false
+    }
+
+    // 结构装饰方块可选依赖
+    compileOnly("com.github.GTNewHorizons:Botania:1.13.44-GTNH:dev") {
+        transitive = false
+    }
+    compileOnly("com.github.GTNewHorizons:Applied-Energistics-2-Unofficial:rv3-beta-1104-GTNH:dev") {
+        transitive = false
+    }
+}

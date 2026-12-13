@@ -1,0 +1,20 @@
+tile.reinforcedBloodRune.0.name=Reinforced Blood Rune
+tile.reinforcedBloodRune.1.name=Reinforced Rune of Speed
+tile.reinforcedBloodRune.2.name=Reinforced Rune of Efficiency
+tile.reinforcedBloodRune.3.name=Reinforced Rune of Sacrifice
+tile.reinforcedBloodRune.4.name=Reinforced Rune of Self-Sacrifice
+tile.reinforcedBloodRune.5.name=Reinforced Rune of Displacement
+tile.reinforcedBloodRune.6.name=Reinforced Rune of Capacity
+tile.reinforcedBloodRune.7.name=Reinforced Rune of Augmented Capacity
+tile.reinforcedBloodRune.8.name=Reinforced Rune of the Orb
+tile.reinforcedBloodRune.9.name=Reinforced Rune of Acceleration
+tile.reinforcedBloodRune.10.name=Reinforced Rune of Charging
+
+tooltip.reinforcedBloodRune.tier=§6Reinforced Blood Rune (T2)§7: Counts as §e2 rune levels§7 in the Demon Will Generator
+tooltip.reinforcedBloodRune.effect.0=§7Blank structural rune
+tooltip.reinforcedBloodRune.effect.1=§b+10% cycle duration per level
+tooltip.reinforcedBloodRune.effect.3=§c+0.2 blood boost multiplier and +20% blood cost per level
+tooltip.reinforcedBloodRune.effect.4=§cCounts as Sacrifice: +0.2 boost and +20% blood cost per level
+tooltip.reinforcedBloodRune.effect.6=§a+1 base difference per level
+tooltip.reinforcedBloodRune.effect.7=§d1.2x effective difference per level (1.44x per T2 block)
+tooltip.reinforcedBloodRune.effect.8=§5Converts 0.1% gross EU/t to Soul Network LP per level (cap 1%)
