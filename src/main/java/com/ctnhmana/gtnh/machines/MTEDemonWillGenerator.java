@@ -4,10 +4,14 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.*;
 import static gregtech.api.enums.HatchElement.*;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
@@ -35,6 +39,7 @@ import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBase;
+import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
 import gregtech.api.render.TextureFactory;
@@ -70,6 +75,9 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
     private int orbRune = 0;
     private int totalRuneBlocks = 0;
 
+    // 高安多安动力仓（16A/64A/256A/1024A+）、激光源仓、无线动力仓列表
+    private final List<MTEHatch> mExtraDynamoHatches = new ArrayList<>();
+
     // 灵魂网络状态（控制器槽位 mInventory[1]）
     private String soulNetworkOwner = "";
     private int orbMaxEssence = 0;
@@ -98,6 +106,50 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
         }
         return result;
     }
+
+    /**
+     * 自定义高安动力仓 / 激光源仓 / 无线动力仓结构元素：
+     * 绕过 HatchElement.Dynamo 仅限 <=4A 的限制，兼容全部 GTNH 发电输出仓。
+     */
+    private static final IStructureElement<MTEDemonWillGenerator> ANY_DYNAMO_ELEMENT = new IStructureElement<MTEDemonWillGenerator>() {
+
+        @Override
+        public boolean check(MTEDemonWillGenerator t, World world, int x, int y, int z) {
+            TileEntity te = world.getTileEntity(x, y, z);
+            if (te == null || te.isInvalid() || !(te instanceof IGregTechTileEntity)) {
+                return false;
+            }
+            IGregTechTileEntity gtTe = (IGregTechTileEntity) te;
+            IMetaTileEntity mte = gtTe.getMetaTileEntity();
+            if (!(mte instanceof MTEHatch)) {
+                return false;
+            }
+            String className = mte.getClass().getSimpleName();
+            if (!className.contains("Dynamo")) {
+                return false;
+            }
+            MTEHatch hatch = (MTEHatch) mte;
+            hatch.updateTexture(CASING_INDEX);
+            t.addExtraDynamoHatch(hatch);
+            return true;
+        }
+
+        @Override
+        public boolean spawnHint(MTEDemonWillGenerator t, World world, int x, int y, int z, ItemStack trigger) {
+            return false;
+        }
+
+        @Override
+        public boolean placeBlock(MTEDemonWillGenerator t, World world, int x, int y, int z, ItemStack trigger) {
+            return false;
+        }
+
+        @Override
+        public BlocksToPlace getBlocksToPlace(MTEDemonWillGenerator t, World world, int x, int y, int z,
+            ItemStack trigger, AutoPlaceEnvironment env) {
+            return BlocksToPlace.create(new ItemStack(GregTechAPI.sBlockCasings2, 1, 0));
+        }
+    };
 
     private static final IStructureElement<MTEDemonWillGenerator> RUNE_ELEMENT = new IStructureElement<MTEDemonWillGenerator>() {
 
@@ -168,7 +220,7 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
                         .atLeast(InputHatch, Dynamo, Maintenance)
                         .casingIndex(CASING_INDEX)
                         .hint(1)
-                        .buildAndChain(ofBlock(GregTechAPI.sBlockCasings2, 0)))
+                        .buildAndChain(ofBlock(GregTechAPI.sBlockCasings2, 0), ANY_DYNAMO_ELEMENT))
                 .addElement('P', ofBlockAnyMeta(Blocks.nether_brick_stairs))
                 .addElement('Q', ofBlock(Blocks.stained_glass_pane, 14))
                 .addElement('R', ofBlock(Blocks.stained_glass_pane, 11))
@@ -196,6 +248,12 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
     @Override
     public IMetaTileEntity newMetaEntity(IGregTechTileEntity aTileEntity) {
         return new MTEDemonWillGenerator(this.mName);
+    }
+
+    public void addExtraDynamoHatch(MTEHatch hatch) {
+        if (hatch != null && !this.mExtraDynamoHatches.contains(hatch)) {
+            this.mExtraDynamoHatches.add(hatch);
+        }
     }
 
     private int getRuneTierWeight(Block block) {
@@ -248,12 +306,13 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
         this.sacrificeRune = 0;
         this.orbRune = 0;
         this.totalRuneBlocks = 0;
+        this.mExtraDynamoHatches.clear();
 
         if (!checkPiece(STRUCTURE_PIECE_MAIN, OFFSET_X, OFFSET_Y, OFFSET_Z)) {
             return false;
         }
         updateBloodOrbLink();
-        return !this.mDynamoHatches.isEmpty();
+        return !this.mDynamoHatches.isEmpty() || !this.mExtraDynamoHatches.isEmpty();
     }
 
     private void updateBloodOrbLink() {
@@ -331,6 +390,32 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
         return true;
     }
 
+    private long pushEnergyToExtraDynamos(long euToPush) {
+        if (euToPush <= 0 || this.mExtraDynamoHatches.isEmpty()) {
+            return euToPush;
+        }
+        long remaining = euToPush;
+        for (MTEHatch hatch : this.mExtraDynamoHatches) {
+            if (remaining <= 0) break;
+            if (hatch == null) continue;
+            IGregTechTileEntity base = hatch.getBaseMetaTileEntity();
+            if (base == null || (base instanceof TileEntity && ((TileEntity) base).isInvalid())) {
+                continue;
+            }
+
+            long capacity = base.getEUCapacity();
+            long stored = base.getStoredEU();
+            long freeSpace = capacity - stored;
+            if (freeSpace <= 0) continue;
+
+            long transfer = Math.min(remaining, freeSpace);
+            if (base.increaseStoredEnergyUnits(transfer, false)) {
+                remaining -= transfer;
+            }
+        }
+        return remaining;
+    }
+
     @Override
     public @NotNull CheckRecipeResult checkProcessing() {
         updateBloodOrbLink();
@@ -356,7 +441,10 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
     @Override
     public boolean onRunningTick(ItemStack aStack) {
         if (this.lEUt > 0) {
-            addEnergyOutputMultipleDynamos(this.lEUt, true);
+            long remaining = pushEnergyToExtraDynamos(this.lEUt);
+            if (remaining > 0 && !this.mDynamoHatches.isEmpty()) {
+                addEnergyOutputMultipleDynamos(remaining, true);
+            }
         }
         return true;
     }
@@ -373,6 +461,8 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
                 + " EU/t (" + tierName + ")" + EnumChatFormatting.RESET,
             "耗血速率: " + EnumChatFormatting.RED + String.format("%,d", getBloodCostPerSecond())
                 + " mB/s (生命源质)" + EnumChatFormatting.RESET,
+            "已连接输出仓: 标准动力仓 " + this.mDynamoHatches.size()
+                + " | 高安/激光/无线仓 " + this.mExtraDynamoHatches.size(),
             "锁定参数: 浓度差 = " + DemonWillMod.fixedDifference + " | 多样性 = " + DemonWillMod.fixedDiversity
                 + " | 超容单级倍率 = " + DemonWillMod.augmentedMultiplier + "x",
             String.format("符文总等级（%d 块，强化符文计 2 级）: 速度 %d | 增容 %d | 超容 %d | 牺牲 %d | 宝珠 %d",
@@ -407,10 +497,10 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
             .addInfo("每级超容符文提供 " + DemonWillMod.augmentedMultiplier + "× 浓度差叠乘；强化符文每块计 2 级")
             .addInfo("耗血速率: 1000 × (1 + 0.2 × 牺牲等级) mB/s")
             .addInfo("公式: 256 × 多样性 × 有效差 × ln(有效差+1) × (2 + 0.2 × 牺牲)")
-            .addInfo("控制器槽位放入已绑定血魔法宝珠可自动转化 LP；支持多安动力仓与激光源仓")
+            .addInfo("支持任意安培多安动力仓、激光源仓与无线动力仓；控制器槽位放已绑定宝珠可转化 LP")
             .beginStructureBlock(33, 54, 33, true)
             .addController("正面底座中心（第 3 层）")
-            .addDynamoHatch("任意 O 位置（支持多安/激光源仓）")
+            .addDynamoHatch("任意 O 位置（支持 1A~1024A+ / 激光源仓 / 无线动力仓）")
             .addInputHatch("任意 O 位置（输入液态生命源质）")
             .addMaintenanceHatch("任意 O 位置")
             .toolTipFinisher("CTNH-Mana Port");
@@ -424,8 +514,8 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
             return new ITexture[] {
                 Textures.BlockIcons.getCasingTextureForId(CASING_INDEX),
                 TextureFactory.builder()
-                 .addIcon(active ? Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR_ACTIVE
-                                 : Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR)
+                    .addIcon(active ? Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR_ACTIVE
+                                    : Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR)
                     .extFacing()
                     .build()
             };
