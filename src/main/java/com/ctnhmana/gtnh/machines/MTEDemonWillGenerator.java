@@ -17,11 +17,11 @@ import net.minecraftforge.fluids.FluidStack;
 import com.ctnhmana.gtnh.DemonWillMod;
 import com.ctnhmana.gtnh.blocks.BlockReinforcedBloodRune;
 import com.gtnewhorizon.structurelib.StructureLibAPI;
-import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.AutoPlaceEnvironment;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
+import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 
 import WayofTime.alchemicalWizardry.api.items.interfaces.IBloodOrb;
@@ -167,7 +167,7 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
                     buildHatchAdder(MTEDemonWillGenerator.class)
                         .atLeast(InputHatch, Dynamo, Maintenance)
                         .casingIndex(CASING_INDEX)
-                        .dot(1)
+                        .hint(1)
                         .buildAndChain(ofBlock(GregTechAPI.sBlockCasings2, 0)))
                 .addElement('P', ofBlockAnyMeta(Blocks.nether_brick_stairs))
                 .addElement('Q', ofBlock(Blocks.stained_glass_pane, 14))
@@ -369,9 +369,9 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
             StatCollector.translateToLocal("GT5U.multiblock.Progress") + ": "
                 + EnumChatFormatting.GREEN + (mProgresstime / 20) + EnumChatFormatting.RESET + " s / "
                 + EnumChatFormatting.YELLOW + (mMaxProgresstime / 20) + EnumChatFormatting.RESET + " s",
-            "当前发电量: " + EnumChatFormatting.GOLD + GTUtility.formatNumbers(this.lastOutputEuPerTick)
+            "当前发电量: " + EnumChatFormatting.GOLD + String.format("%,d", this.lastOutputEuPerTick)
                 + " EU/t (" + tierName + ")" + EnumChatFormatting.RESET,
-            "耗血速率: " + EnumChatFormatting.RED + GTUtility.formatNumbers(getBloodCostPerSecond())
+            "耗血速率: " + EnumChatFormatting.RED + String.format("%,d", getBloodCostPerSecond())
                 + " mB/s (生命源质)" + EnumChatFormatting.RESET,
             "锁定参数: 浓度差 = " + DemonWillMod.fixedDifference + " | 多样性 = " + DemonWillMod.fixedDiversity
                 + " | 超容单级倍率 = " + DemonWillMod.augmentedMultiplier + "x",
@@ -380,7 +380,7 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
             "灵魂网络: " + (soulNetworkOwner.isEmpty()
                 ? EnumChatFormatting.GRAY + "未链接（控制器槽位放入已绑定宝珠）"
                 : EnumChatFormatting.GREEN + "已链接 (" + soulNetworkOwner + ") 上周期 +"
-                    + GTUtility.formatNumbers(lastLpDeposited) + " LP")
+                    + String.format("%,d", lastLpDeposited) + " LP")
         };
     }
 
@@ -424,8 +424,8 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
             return new ITexture[] {
                 Textures.BlockIcons.getCasingTextureForId(CASING_INDEX),
                 TextureFactory.builder()
-                    .addIcon(active ? Textures.BlockIcons.OVERLAY_FRONT_LARGE_TURBINE_ACTIVE
-                                    : Textures.BlockIcons.OVERLAY_FRONT_LARGE_TURBINE)
+                    .addIcon(active ? Textures.BlockIcons.OVERLAY_FRONT_COMBUSTION_ENGINE_ACTIVE
+                                    : Textures.BlockIcons.OVERLAY_FRONT_COMBUSTION_ENGINE)
                     .extFacing()
                     .build()
             };
