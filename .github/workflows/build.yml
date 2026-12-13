@@ -23,7 +23,7 @@ jobs:
           gradle-version: '8.10.2'
 
       - name: Build Mod Jar
-        run: gradle build --no-daemon
+        run: gradle assemble --no-daemon
 
       - name: Upload Built Jars
         uses: actions/upload-artifact@v4
