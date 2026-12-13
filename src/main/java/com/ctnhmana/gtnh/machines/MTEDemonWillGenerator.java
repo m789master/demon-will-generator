@@ -488,7 +488,7 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
         return true;
     }
 
-    private long pushEnergyToExtraDynamos(long euToPush) {
+private long pushEnergyToExtraDynamos(long euToPush) {
         if (euToPush <= 0 || this.mExtraDynamoHatches.isEmpty()) {
             return euToPush;
         }
@@ -537,12 +537,11 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
     }
 
     @Override
+   @Override
     public boolean onRunningTick(ItemStack aStack) {
         if (this.lEUt > 0) {
-            long remaining = pushEnergyToExtraDynamos(this.lEUt);
-            if (remaining > 0 && !this.mDynamoHatches.isEmpty()) {
-                addEnergyOutputMultipleDynamos(remaining, true);
-            }
+            long remaining = pushEnergyToHatchList(this.mExtraDynamoHatches, this.lEUt);
+            pushEnergyToHatchList(this.mDynamoHatches, remaining);
         }
         return true;
     }
