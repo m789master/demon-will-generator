@@ -168,6 +168,99 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
     }
 
     /**
+     * 根据塔身中心轴与上下支撑关系自动计算 1.7.10 楼梯 metadata：
+     * - 下方有实体方块支撑 -> 正放，高背朝向中心（阶梯向内上升）
+     * - 下方为空气（悬空机翼/拱顶下方） -> 倒置（+4），高背朝外展开
+     */
+    private static int computeRadialStairMeta(MTEDemonWillGenerator t, World world, int x, int y, int z,
+        boolean defaultUpsideDown, boolean checkWorldBelow) {
+        int centerX = x;
+        int centerZ = z;
+        if (t != null && t.getBaseMetaTileEntity() != null) {
+            IGregTechTileEntity base = t.getBaseMetaTileEntity();
+            ForgeDirection back = base.getFrontFacing().getOpposite();
+            centerX = base.getXCoord() + back.offsetX;
+            centerZ = base.getZCoord() + back.offsetZ;
+        }
+
+        boolean upsideDown = defaultUpsideDown;
+        if (checkWorldBelow && world != null && y > 0) {
+            Block below = world.getBlock(x, y - 1, z);
+            upsideDown = below == null || below.isAir(world, x, y - 1, z)
+                || !below.getMaterial().isSolid();
+        }
+
+        int dx = x - centerX;
+        int dz = z - centerZ;
+
+        // 1.7.10 楼梯 meta 朝向定义（高背方向）：0=东(+X), 1=西(-X), 2=南(+Z), 3=北(-Z)
+        int dirMeta;
+        if (Math.abs(dx) >= Math.abs(dz)) {
+            if (upsideDown) {
+                dirMeta = dx >= 0 ? 0 : 1;
+            } else {
+                dirMeta = dx >= 0 ? 1 : 0;
+            }
+        } else {
+            if (upsideDown) {
+                dirMeta = dz >= 0 ? 2 : 3;
+            } else {
+                dirMeta = dz >= 0 ? 3 : 2;
+            }
+        }
+
+        return upsideDown ? (dirMeta | 4) : dirMeta;
+    }
+
+    /**
+     * 创建支持自动径向朝向与正倒置的地狱砖楼梯结构元素（兼容创造/生存投影仪建造）。
+     */
+    private static IStructureElement<MTEDemonWillGenerator> createRadialNetherStairElement(
+        final boolean defaultUpsideDown) {
+        return new IStructureElement<MTEDemonWillGenerator>() {
+
+            @Override
+            public boolean check(MTEDemonWillGenerator t, World world, int x, int y, int z) {
+                return world.getBlock(x, y, z) == Blocks.nether_brick_stairs;
+            }
+
+            @Override
+            public boolean spawnHint(MTEDemonWillGenerator t, World world, int x, int y, int z, ItemStack trigger) {
+                int meta = computeRadialStairMeta(t, world, x, y, z, defaultUpsideDown, false);
+                StructureLibAPI.hintParticle(world, x, y, z, Blocks.nether_brick_stairs, meta);
+                return true;
+            }
+
+            @Override
+            public boolean placeBlock(MTEDemonWillGenerator t, World world, int x, int y, int z, ItemStack trigger) {
+                int meta = computeRadialStairMeta(t, world, x, y, z, defaultUpsideDown, true);
+                return world.setBlock(x, y, z, Blocks.nether_brick_stairs, meta, 2);
+            }
+
+            @Override
+            public PlaceResult survivalPlaceBlock(MTEDemonWillGenerator t, World world, int x, int y, int z,
+                ItemStack trigger, AutoPlaceEnvironment env) {
+                if (world.getBlock(x, y, z) == Blocks.nether_brick_stairs) {
+                    return PlaceResult.SKIP;
+                }
+                int targetMeta = computeRadialStairMeta(t, world, x, y, z, defaultUpsideDown, true);
+                PlaceResult res = ofBlock(Blocks.nether_brick_stairs, 0)
+                    .survivalPlaceBlock(t, world, x, y, z, trigger, env);
+                if (res == PlaceResult.ACCEPT && world.getBlock(x, y, z) == Blocks.nether_brick_stairs) {
+                    world.setBlockMetadataWithNotify(x, y, z, targetMeta, 2);
+                }
+                return res;
+            }
+
+            @Override
+            public BlocksToPlace getBlocksToPlace(MTEDemonWillGenerator t, World world, int x, int y, int z,
+                ItemStack trigger, AutoPlaceEnvironment env) {
+                return BlocksToPlace.create(new ItemStack(Blocks.nether_brick_stairs, 1, 0));
+            }
+        };
+    }
+
+    /**
      * 自定义高安动力仓 / 激光源仓 / 无线动力仓结构元素：
      * 绕过 HatchElement.Dynamo 仅限 <=4A 的限制，兼容全部 GTNH 发电输出仓。
      */
@@ -217,7 +310,8 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
     /**
      * 支持 GT 投影仪数字调节（含子通道 "rune"）的符文结构元素：
      * - check: 接受任意 T1/T2 血魔法符文混搭并累加等级
-     * - spawnHint / placeBlock / survivalPlaceBlock: 按投影仪数字精确预览并建造对应符文
+     * - spawnHint / placeBlock / survivalPlaceBlock: 按投影仪数字精确预览并建造对应符文；
+     *   当投影仪设为强化符文（11-20 或 >=21）时，会自动将已有的普通 T1 符文升级替换为强化 T2 符文
      */
     private static final IStructureElement<MTEDemonWillGenerator> RUNE_ELEMENT = new IStructureElement<MTEDemonWillGenerator>() {
 
@@ -252,15 +346,34 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
         @Override
         public PlaceResult survivalPlaceBlock(MTEDemonWillGenerator t, World world, int x, int y, int z,
             ItemStack trigger, AutoPlaceEnvironment env) {
-            if (t.getRuneTierWeight(world.getBlock(x, y, z)) > 0) {
-                return PlaceResult.SKIP;
-            }
             ItemStack target = pickTargetRuneStack(trigger);
-            Block block = Block.getBlockFromItem(target.getItem());
-            if (block == null) {
+            Block targetBlock = Block.getBlockFromItem(target.getItem());
+            if (targetBlock == null) {
                 return PlaceResult.REJECT;
             }
-            return ofBlock(block, target.getItemDamage())
+            int targetMeta = target.getItemDamage();
+
+            Block existingBlock = world.getBlock(x, y, z);
+            int existingMeta = world.getBlockMetadata(x, y, z);
+            int existingWeight = t.getRuneTierWeight(existingBlock);
+            int targetWeight = t.getRuneTierWeight(targetBlock);
+
+            if (existingBlock == targetBlock && existingMeta == targetMeta) {
+                return PlaceResult.SKIP;
+            }
+            if (existingWeight > 0 && !(targetWeight > existingWeight)) {
+                return PlaceResult.SKIP;
+            }
+            if (existingWeight == 1 && targetWeight == 2) {
+                world.setBlockToAir(x, y, z);
+                PlaceResult res = ofBlock(targetBlock, targetMeta)
+                    .survivalPlaceBlock(t, world, x, y, z, trigger, env);
+                if (res != PlaceResult.ACCEPT) {
+                    world.setBlock(x, y, z, existingBlock, existingMeta, 2);
+                }
+                return res;
+            }
+            return ofBlock(targetBlock, targetMeta)
                 .survivalPlaceBlock(t, world, x, y, z, trigger, env);
         }
 
@@ -288,7 +401,7 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
                 .addShape(
                     STRUCTURE_PIECE_MAIN,
                     convertGtceuAislesToStructureLib(DemonWillStructureData.RAW_GTCEU_AISLES))
-                .addElement('B', ofBlockAnyMeta(Blocks.nether_brick_stairs))
+                .addElement('B', createRadialNetherStairElement(false))
                 .addElement('C', ofBlock(Blocks.nether_brick_fence, 0))
                 .addElement('D', ofBlock(Blocks.nether_brick_fence, 0))
                 .addElement('E', ofBlock(bmRitualStone, 0))
@@ -298,7 +411,7 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
                 .addElement('I', ofBlock(aeVibrantGlass, 0))
                 .addElement('J', ofBlock(Blocks.stone_slab, 6))
                 .addElement('K', ofBlock(bmBloodBrick, 0))
-                .addElement('L', ofBlockAnyMeta(Blocks.nether_brick_stairs))
+                .addElement('L', createRadialNetherStairElement(false))
                 .addElement('M', ofBlock(bmLargeBloodBrick, 0))
                 .addElement('N', withChannel(RUNE_CHANNEL, RUNE_ELEMENT))
                 .addElement(
@@ -308,7 +421,7 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
                         .casingIndex(CASING_INDEX)
                         .hint(1)
                         .buildAndChain(ofBlock(polishedBlackstone, blackstoneMeta), ANY_DYNAMO_ELEMENT))
-                .addElement('P', ofBlockAnyMeta(Blocks.nether_brick_stairs))
+                .addElement('P', createRadialNetherStairElement(true))
                 .addElement('Q', ofBlock(Blocks.stained_glass_pane, 14))
                 .addElement('R', ofBlock(Blocks.stained_glass_pane, 11))
                 .addElement('S', ofBlock(botaniaBifrost, 0))
@@ -535,6 +648,11 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
     }
 
     @Override
+    public boolean isGivingInformation() {
+        return true;
+    }
+
+    @Override
     public String[] getInfoData() {
         int tier = GTUtility.getTier(this.lastOutputEuPerTick);
         String tierName = tier < GTValues.VN.length ? GTValues.VN[tier] : "MAX";
@@ -564,6 +682,12 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
         super.saveNBTData(aNBT);
         aNBT.setLong("lastOutputEuPerTick", this.lastOutputEuPerTick);
         aNBT.setInteger("lastLpDeposited", this.lastLpDeposited);
+        aNBT.setInteger("runeTotalBlocks", this.totalRuneBlocks);
+        aNBT.setInteger("runeAugmentedLvl", this.augmentedRune);
+        aNBT.setInteger("runeCapacityLvl", this.capacityRune);
+        aNBT.setInteger("runeSacrificeLvl", this.sacrificeRune);
+        aNBT.setInteger("runeSpeedLvl", this.speedRune);
+        aNBT.setInteger("runeOrbLvl", this.orbRune);
     }
 
     @Override
@@ -571,6 +695,12 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
         super.loadNBTData(aNBT);
         this.lastOutputEuPerTick = aNBT.getLong("lastOutputEuPerTick");
         this.lastLpDeposited = aNBT.getInteger("lastLpDeposited");
+        this.totalRuneBlocks = aNBT.getInteger("runeTotalBlocks");
+        this.augmentedRune = aNBT.getInteger("runeAugmentedLvl");
+        this.capacityRune = aNBT.getInteger("runeCapacityLvl");
+        this.sacrificeRune = aNBT.getInteger("runeSacrificeLvl");
+        this.speedRune = aNBT.getInteger("runeSpeedLvl");
+        this.orbRune = aNBT.getInteger("runeOrbLvl");
     }
 
     @Override
