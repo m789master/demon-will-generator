@@ -6,8 +6,10 @@ import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -44,6 +46,8 @@ import gregtech.api.recipe.check.CheckRecipeResultRegistry;
 import gregtech.api.render.TextureFactory;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.MultiblockTooltipBuilder;
+import mcp.mobius.waila.api.IWailaConfigHandler;
+import mcp.mobius.waila.api.IWailaDataAccessor;
 import org.jetbrains.annotations.NotNull;
 
 public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDemonWillGenerator>
@@ -193,7 +197,6 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
         int dx = x - centerX;
         int dz = z - centerZ;
 
-        // 1.7.10 楼梯 meta 朝向定义（高背方向）：0=东(+X), 1=西(-X), 2=南(+Z), 3=北(-Z)
         int dirMeta;
         if (Math.abs(dx) >= Math.abs(dz)) {
             if (upsideDown) {
@@ -645,6 +648,59 @@ public class MTEDemonWillGenerator extends MTEExtendedPowerMultiBlockBase<MTEDem
             pushEnergyToHatchList(this.mDynamoHatches, remaining);
         }
         return true;
+    }
+
+    @Override
+    public void getWailaNBTData(EntityPlayerMP player, TileEntity tile, NBTTagCompound tag, World world, int x, int y,
+        int z) {
+        super.getWailaNBTData(player, tile, tag, world, x, y, z);
+        tag.setLong("dwActualEUt", this.lastOutputEuPerTick);
+        tag.setInteger("dwAugLvl", this.augmentedRune);
+        tag.setInteger("dwTotalRunes", this.totalRuneBlocks);
+    }
+
+    @Override
+    public void getWailaBody(ItemStack itemStack, List<String> currentTip, IWailaDataAccessor accessor,
+        IWailaConfigHandler config) {
+        super.getWailaBody(itemStack, currentTip, accessor, config);
+        if (accessor == null || accessor.getNBTData() == null) {
+            return;
+        }
+        NBTTagCompound tag = accessor.getNBTData();
+        long actualEUt = tag.getLong("dwActualEUt");
+        int augLvl = tag.getInteger("dwAugLvl");
+        int totalRunes = tag.getInteger("dwTotalRunes");
+
+        if (actualEUt > 0) {
+            String formattedEu = actualEUt >= 1_000_000L
+                ? String.format(Locale.US, "%.2e", (double) actualEUt).replace("e+", "e")
+                : String.format(Locale.US, "%,d", actualEUt);
+            int tier = GTUtility.getTier(actualEUt);
+            String tierText = (tier >= GTValues.VN.length - 1 || actualEUt > GTValues.V[GTValues.V.length - 1])
+                ? EnumChatFormatting.WHITE.toString() + EnumChatFormatting.BOLD + EnumChatFormatting.UNDERLINE + "MAX+"
+                : GTValues.VN[tier];
+            String correctedLine = "当前发电: " + EnumChatFormatting.GREEN + formattedEu + EnumChatFormatting.RESET
+                + " EU/t (" + tierText + EnumChatFormatting.RESET + ")";
+
+            boolean replaced = false;
+            for (int i = 0; i < currentTip.size(); i++) {
+                String line = currentTip.get(i);
+                if (line != null && line.contains("EU/t")) {
+                    currentTip.set(i, correctedLine);
+                    replaced = true;
+                    break;
+                }
+            }
+            if (!replaced) {
+                currentTip.add(correctedLine);
+            }
+        }
+
+        if (totalRunes > 0) {
+            currentTip.add(
+                "符文状态: " + EnumChatFormatting.AQUA + "超容 " + augLvl + " 级"
+                    + EnumChatFormatting.GRAY + " (" + totalRunes + "/72 块)");
+        }
     }
 
     @Override
